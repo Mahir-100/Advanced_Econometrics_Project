@@ -1,0 +1,773 @@
+
+---
+title: "Advanced Economics Project"
+author: "Mahir Mohamed"
+date: "2025-04-20"
+output:
+  pdf_document: default
+  html_document: default
+---
+# ===================================================
+# PART A: TIME SERIES ANALYSIS
+# ===================================================
+# Install and load required packages
+```{r}
+install.packages(c("urca", "vars", "car", "dynlm", "tsDyn", "gets", "zoo", 
+                  "pdfetch", "nlme", "tseries", "forecast", "dynamac", "aod", 
+                  "readxl", "aTSA", "smooth", "remotes", "tinytex", "rmarkdown",
+                  "egcm", "pandoc", "FinTS"),
+                repos = "http://cran.r-project.org")
+```
+# Load libraries
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+library(quietly = TRUE)  # For any additional packages
+```
+
+```{r}
+library(dynamac)
+library(forecast)
+library(tseries)
+library(nlme)
+library(pdfetch)
+library(zoo)
+library(urca)
+library(vars)
+library(car)
+library(dynlm)
+library(tsDyn)
+library(gets)
+library(readxl)
+library(aod)
+library(egcm)
+library(aTSA)
+library(smooth)
+library(remotes)
+library(tinytex)
+library(rmarkdown)
+library(pandoc)
+library(FinTS)
+```
+
+
+# Data Fetch and Preparation
+```{r}
+CPI <- pdfetch_FRED("CPIAUCSL")
+names(CPI) <- "CPI"
+inf <- diff(log(CPI), lag = 12) * 100
+names(inf) <- "inflation"
+inf <- ts(inf, start = c(1947, 1), frequency = 12)
+inf <- na.omit(inf)
+
+TCU <- pdfetch_FRED("TCU")
+names(TCU) <- "TCU"
+TCU <- ts(TCU, start = c(1967, 1), frequency = 12)
+
+data.set <- na.omit(ts.intersect(inf, TCU, dframe = TRUE))
+inf <- ts(data.set$inf, start = c(1967, 1), frequency = 12)
+TCU <- ts(data.set$TCU, start = c(1967, 1), frequency = 12)
+```
+
+# Visualize data
+```{r}
+
+par(mfrow = c(3, 1))
+plot(inf, main = "Inflation Rate")
+plot(TCU, main = "Capacity Utilization (TCU)")
+plot(inf ~ TCU, main = "Inflation vs. Capacity Utilization")
+```
+
+# Correlation analysis
+```{r}
+cor(inf, TCU)
+dim(data.set)
+
+```
+
+# Unit Root Tests for Inflation
+```{r}
+z <- inf
+```
+
+
+# Time series plots
+```{r}
+par(mfrow = c(3, 1))
+plot(z, main = "Inflation (levels)")
+plot(diff(z), main = "Inflation (first differences)")
+plot(diff(diff(z)), main = "Inflation (second differences)")
+```
+# Lag plots
+```{r}
+lag.plot(z, 6, do.lines = FALSE)
+lag.plot(diff(z), 6, do.lines = FALSE)
+```
+
+# ACF/PACF
+```{r}
+par(mfrow = c(2, 2))
+acf(z, main = "ACF (levels)")
+pacf(z, main = "PACF (levels)")
+acf(diff(z), main = "ACF (first diff)")
+pacf(diff(z), main = "PACF (first diff)")
+```
+
+# Maximum lags calculation
+```{r}
+maximum_lags_inf <- trunc(12 * ((length(z)/100)^(1/4)))
+maximum_lags_inf
+```
+
+
+# ADF tests
+```{r}
+adf.test(z)
+adf.test(diff(z))
+```
+
+# Phillips-Perron Unit Root Tests
+```{r}
+pp.test(z, type = "Z_rho", lag.short = FALSE)
+pp.test(z, type = "Z_tau", lag.short = FALSE)
+pp.test(diff(z), type = "Z_rho", lag.short = FALSE)
+pp.test(diff(z), type = "Z_tau", lag.short = FALSE)
+```
+
+# KPSS tests
+```{r}
+kpss.test(z, lag.short = FALSE)
+kpss.test(diff(z), lag.short = FALSE)
+```
+
+# Unit Root Tests for TCU
+```{r}
+z <- TCU
+```
+
+
+# Time series plots
+```{r}
+par(mfrow = c(3, 1))
+plot(z, main = "TCU (levels)")
+plot(diff(z), main = "TCU (first differences)")
+plot(diff(diff(z)), main = "TCU (second differences)")
+```
+
+# Lag plots
+```{r}
+lag.plot(z, 6, do.lines = FALSE)
+lag.plot(diff(z), 6, do.lines = FALSE)
+```
+
+# ACF/PACF
+```{r}
+par(mfrow = c(2, 2))
+acf(z, main = "ACF (levels)")
+pacf(z, main = "PACF (levels)")
+acf(diff(z), main = "ACF (first diff)")
+pacf(diff(z), main = "PACF (first diff)")
+```
+
+
+# Maximum lags calculation
+```{r}
+maximum_lags_TCU <- trunc(12 * ((length(z)/100)^(1/4)))
+maximum_lags_TCU
+```
+
+# ADF tests
+```{r}
+adf.test(z)
+adf.test(diff(z))
+```
+
+# PP tests
+```{r}
+pp.test(z, type = "Z_rho", lag.short = FALSE)
+pp.test(z, type = "Z_tau", lag.short = FALSE)
+pp.test(diff(z), type = "Z_rho", lag.short = FALSE)
+pp.test(diff(z), type = "Z_tau", lag.short = FALSE)
+```
+
+# KPSS tests
+```{r}
+kpss.test(z, lag.short = FALSE)
+kpss.test(diff(z), lag.short = FALSE)
+```
+
+# Engle-Granger Cointegration Test
+```{r}
+EGCM_test <- egcm(Y = inf, X = TCU, include.const = TRUE)
+EGCM_test
+plot(EGCM_test)
+summary(EGCM_test)
+is.cointegrated(EGCM_test)
+is.ar1(EGCM_test)
+```
+```{r}
+# ===================================================
+# Lag Selection (ADD THIS BEFORE Johansen Test)
+# Calculate optimal lags based on time series
+optimal_lags <- 3  
+# optimal_lags <- VARselect(data.set)$selection["AIC(n)"]
+```
+
+
+# Johansen Cointegration Test
+```{r}
+# Ensure optimal_lags exists
+if(!exists("optimal_lags")) optimal_lags <- 3
+
+# Eigen test (none)
+joh_test_none <- ca.jo(data.set, type = "eigen", ecdet = "none", K = optimal_lags, spec = "longrun")
+summary(joh_test_none)
+
+# Trace test (none)
+joh_test_none_trace <- ca.jo(data.set, type = "trace", ecdet = "none", K = optimal_lags, spec = "longrun")
+summary(joh_test_none_trace)
+
+# Eigen test (trend)
+joh_test_trend <- ca.jo(data.set, type = "eigen", ecdet = "trend", K = optimal_lags, spec = "longrun")
+summary(joh_test_trend)
+
+# Trace test (trend)
+joh_test_trend_trace <- ca.jo(data.set, type = "trace", ecdet = "trend", K = optimal_lags, spec = "longrun")
+summary(joh_test_trend_trace)
+
+# Create vecm_model using the best specification
+vecm_model <- joh_test_none  
+```
+
+
+# ===================================================
+# VECM Analysis
+# ===================================================
+
+```{r}
+# Add at start of VECM analysis
+stopifnot(exists("vecm_model"), 
+          inherits(vecm_model, "ca.jo"))
+
+if(!exists("vecm_model")) {
+  stop("vecm_model not found. Please run Johansen test first.")
+}
+
+# 1. Verify Johansen test results first
+print("Johansen Test Summary:")
+summary(vecm_model)  
+
+# 2. Robust VECM representation
+vecm_repr <- tryCatch({
+  cajorls(vecm_model, r = 1)  
+}, error = function(e) {
+  stop("VECM representation failed. Try reducing cointegration rank (r).")
+})
+
+# 3. Check residuals and compute Sigma manually if needed
+residuals <- resid(vecm_repr$rlm)
+if(any(is.na(residuals))) residuals <- na.omit(residuals)
+
+Sigma <- if(!is.null(summary(vecm_repr$rlm)$sigma)) {
+  summary(vecm_repr$rlm)$sigma 
+} else {
+  cat("Using manual residual covariance\n")
+  cov(residuals)
+}
+
+# 4. Safe Cholesky decomposition
+P <- tryCatch({
+  t(chol(Sigma))
+}, error = function(e) {
+  cat("Cholesky failed. Using nearPD approximation.\n")
+  Matrix::nearPD(Sigma)$mat |> chol() |> t()
+})
+
+print("Cholesky Matrix:")
+print(P)
+```
+
+# ===================================================
+# Cholesky Decomposition and Orthogonalization
+# ===================================================
+```{r}
+# 1. Verify vecm_model exists and is valid
+if(!inherits(vecm_model, "ca.jo")) {
+  stop("vecm_model is not a valid ca.jo object. Re-run Johansen test.")
+}
+
+# 2. Convert VECM to VAR with error handling
+var_form <- tryCatch({
+  vec2var(vecm_model, r = 1)  
+}, error = function(e) {
+  stop("VECM-to-VAR conversion failed. Error: ", e$message)
+})
+
+# 3. Extract covariance matrix safely
+Sigma <- tryCatch({
+  if(inherits(var_form, "vec2var")) {
+    covres <- var_form$Sigma.U 
+    if(is.null(covres)) {
+      cov(resid(var_form), use = "complete.obs")
+    } else {
+      covres
+    }
+  } else {
+    stop("Invalid VAR object")
+  }
+}, error = function(e) {
+  # Fallback to residual covariance
+  cat("Using residual covariance matrix\n")
+  cov(resid(vecm_repr$rlm), use = "complete.obs")
+})
+
+# 4. Stable Cholesky decomposition
+P <- tryCatch({
+  chol_mat <- chol(Sigma)
+  t(chol_mat)
+}, error = function(e) {
+  cat("Applying nearPD correction\n")
+  pd_Sigma <- Matrix::nearPD(Sigma)$mat
+  t(chol(pd_Sigma))
+})
+
+# 5. Compute and plot IRFs
+oirf <- tryCatch({
+  irf_result <- irf(var_form, 
+                   impulse = "TCU",
+                   response = "inf",
+                   n.ahead = 24,
+                   ortho = TRUE,
+                   boot = FALSE)
+  plot(irf_result, main = "Orthogonalized IRFs (TCU -> Inflation)")
+  irf_result
+}, error = function(e) {
+  # Fallback to non-orthogonalized IRFs
+  cat("Using non-orthogonalized IRFs as fallback\n")
+  irf_result <- irf(var_form,
+                   impulse = "TCU",
+                   response = "inf",
+                   n.ahead = 24,
+                   ortho = FALSE,
+                   boot = FALSE)
+  plot(irf_result, main = "Non-Orthogonalized IRFs (TCU -> Inflation)")
+  irf_result
+})
+
+# 6. Print diagnostic information
+cat("\n=== DIAGNOSTICS ===\n")
+cat("Class of var_form:", class(var_form), "\n")
+cat("Sigma dimensions:", dim(Sigma), "\n")
+cat("Cholesky matrix computed successfully:", exists("P"), "\n")
+```
+
+# ===================================================
+# Forecast Error Variance Decomposition (FEVD) And Impulse Response Functions (IRF)
+# ===================================================
+```{r}
+# 1. Ensure proper VECM conversion
+if(!exists("vecm_model") || !inherits(vecm_model, "ca.jo")) {
+  vecm_model <- ca.jo(data.set, type = "eigen", K = optimal_lags)
+}
+
+# 2. Convert to VAR form properly
+var_form <- vec2var(vecm_model, r = 1)
+
+# 3. FEVD with proper object
+fevd_results <- fevd(var_form, n.ahead = 20)
+plot(fevd_results, main = "Forecast Error Variance Decomposition")
+
+# 4. IRFs with error handling
+irf_results <- tryCatch({
+  irf(var_form, 
+      impulse = "TCU", 
+      response = "inf", 
+      n.ahead = 24,
+      ortho = TRUE,
+      boot = TRUE,
+      ci = 0.95)
+}, error = function(e) {
+  message("Orthogonal IRF failed, using non-orthogonal: ", e$message)
+  irf(var_form,
+      impulse = "TCU",
+      response = "inf",
+      n.ahead = 24,
+      ortho = FALSE,
+      boot = TRUE)
+})
+
+plot(irf_results, main = "Impulse Response: TCU -> Inflation")
+```
+
+# Cumulative IRFs
+```{r}
+# 1. First convert VECM to VAR format
+var_form <- vec2var(vecm_model, r = 1)  
+
+# 2. Set up plotting area
+par(mfrow = c(1,2))
+
+# 3. Compute and plot cumulative IRFs
+tryCatch({
+  # TCU -> Inflation
+  irf_tcu_inf <- irf(var_form,
+                    impulse = "TCU",
+                    response = "inf",
+                    n.ahead = 24,
+                    ortho = TRUE,
+                    cumulative = TRUE,
+                    boot = TRUE,
+                    ci = 0.95)
+  
+  plot(irf_tcu_inf, main = "Cumulative: TCU -> Inflation")
+  
+  # Inflation -> TCU
+  irf_inf_tcu <- irf(var_form,
+                    impulse = "inf",
+                    response = "TCU",
+                    n.ahead = 24,
+                    ortho = TRUE,
+                    cumulative = TRUE,
+                    boot = TRUE,
+                    ci = 0.95)
+  
+  plot(irf_inf_tcu, main = "Cumulative: Inflation -> TCU")
+  
+}, error = function(e) {
+  # Fallback to non-cumulative if needed
+  message("Using non-cumulative IRFs as fallback: ", e$message)
+  par(mfrow = c(1,2))
+  plot(irf(var_form, impulse = "TCU", response = "inf", n.ahead = 24),
+       main = "TCU -> Inflation")
+  plot(irf(var_form, impulse = "inf", response = "TCU", n.ahead = 24),
+       main = "Inflation -> TCU")
+})
+```
+
+# ===================================================
+# Toda-Yamamoto Granger Causality (for VECM)
+# ===================================================
+# Using vars package for convenience
+```{r}
+
+# 1. First estimate a standard VAR model
+var_model <- VAR(data.set, p = optimal_lags, type = "const")
+
+# 2. Perform Granger causality tests
+granger_tcu_inf <- causality(var_model, cause = "TCU")
+granger_inf_tcu <- causality(var_model, cause = "inf")
+
+# 3. Print results
+cat("\n=== Granger Causality Results ===\n")
+cat("\nTCU Granger-causes Inflation:\n")
+print(granger_tcu_inf$Granger)
+
+cat("\nInflation Granger-causes TCU:\n")
+print(granger_inf_tcu$Granger)
+
+# 4. Alternative: Toda-Yamamoto test for VECM
+cat("\n=== Toda-Yamamoto Test Results ===\n")
+toda_tcu_inf <- VAR(data.set, p = optimal_lags + 1, type = "const") |>
+  causality(cause = "TCU")
+toda_inf_tcu <- VAR(data.set, p = optimal_lags + 1, type = "const") |>
+  causality(cause = "inf")
+
+print(toda_tcu_inf$Granger)
+print(toda_inf_tcu$Granger)
+```
+
+# ===================================================
+# VECM Diagnostics (Replaces VAR Diagnostics)
+# ===================================================
+# Serial correlation
+```{r}
+library(FinTS)
+
+st <- serial.test(var_form, type = "BG")
+print(st)
+plot(st)
+
+nt <- normality.test(var_form)
+print(nt)
+plot(nt)
+
+# Method 1: ARCH test on VAR residuals
+arch_results <- lapply(1:ncol(resid(var_form)), function(i) {
+  res <- resid(var_form)[,i]
+  FinTS::ArchTest(res, lags = optimal_lags)
+})
+
+names(arch_results) <- colnames(var_form$y)
+print(arch_results)
+```
+
+# ===================================================
+# VECM Forecasting
+# ===================================================
+```{r}
+vecm_forecast <- predict(var_form, n.ahead = 12)
+plot(vecm_forecast, main = "VECM 12-Month Forecast")
+```
+
+```{r}
+# ===================================================
+# Data Integrity Check
+# ===================================================
+if(is.null(inf)) {
+  stop("Inflation data 'inf' is NULL. Check data loading steps.")
+} else {
+  cat("Inflation data dimensions:", dim(inf), "\n")
+  print(head(inf))
+}
+```
+
+# ===================================================
+# ARIMA Modeling (Inflation-Specific)
+# ===================================================
+```{r}
+
+arima_model <- forecast::auto.arima(
+  inf,  # Using pre-defined 'inf' series
+  D = 1,
+  stationary = FALSE,
+  ic = c("aicc", "aic", "bic"),
+  stepwise = FALSE,
+  approximation = FALSE,
+  seasonal = TRUE,
+  allowdrift = TRUE
+)
+summary(arima_model)
+plot(arima_model, main = "ARIMA Model Fit")
+```
+
+# ===================================================
+# ARIMA Diagnostics
+# ===================================================
+```{r}
+arima_residuals <- resid(arima_model)
+
+# Visualization
+par(mfrow = c(2, 2))
+plot(arima_residuals, main = "Residuals")
+abline(h = 0, col = "red")
+hist(arima_residuals, col = "orange", main = "Residual Distribution")
+acf(arima_residuals, main = "ACF of Residuals")
+pacf(arima_residuals, main = "PACF of Residuals")
+
+# Formal tests
+jarque.bera.test(arima_residuals)
+bds.test(arima_residuals)
+Box.test(arima_residuals, lag = 2, type = "Ljung")
+shapiro.test(arima_residuals)
+
+```
+# ===================================================
+# ARIMA Forecasting
+# ===================================================
+```{r}
+arima_forecast <- forecast(arima_model, h = 12)
+plot(arima_forecast, main = "ARIMA 12-Month Inflation Forecast")
+```
+# Out of Sample Forecasting
+```{r}
+arima_forecast <- forecast::forecast(arima_model, h = 10)
+plot(arima_forecast)
+abline(h = 0)
+```
+# In-Sample Forecasting
+```{r}
+
+sarima_model <- smooth::msarima(z, orders = list(
+  ar = c(2, 2),
+  i = c(0, 1),
+  ma = c(1, 0)),
+  lags = c(1, 12),
+  h = 10,
+  holdout = TRUE)
+
+summary(sarima_model)
+
+values <- sarima_model
+greybox::graphmaker(z, values$forecast, values$fitted, values$lower, values$upper, level = 0.95, legend = TRUE)
+
+```
+
+# ===================================================
+# PART B: CROSS-SECTIONAL ECONOMETRICS ANALYSIS
+# ===================================================
+
+# Install additional packages needed for cross-sectional analysis
+```{r, eval=FALSE}
+install.packages(c("plm", "lme4", "sandwich", "lmtest", "stargazer", "ggplot2", 
+                   "car", "AER", "ivreg", "margins", "interflex", "MatchIt",
+                   "rdrobust", "rdd", "broom", "marginaleffects"),
+                 repos = "http://cran.r-project.org")
+```
+
+# Clean environment for panel/cross-sectional work
+```{r}
+# Remove any conflicting 'df' variable
+if (exists("df") && is.function(df)) rm(df)
+```
+
+# Load required libraries
+```{r}
+library(plm)           
+library(lme4)          
+library(sandwich)      
+library(lmtest)        
+library(stargazer)     
+library(ggplot2)       
+library(AER)           
+library(ivreg)         
+library(margins)       
+library(interflex)     
+library(MatchIt)       
+library(rdrobust)      
+library(rdd)           
+library(broom)         
+library(marginaleffects)
+```
+
+# Load and prepare OECDGrowth data
+```{r}
+data("OECDGrowth", package = "AER")
+stopifnot(is.data.frame(OECDGrowth))
+df <- OECDGrowth
+# Clean up any possible environment pollution
+if (exists("econ_data")) rm(econ_data)
+
+# Check required variables
+stopifnot(all(c("gdp85", "gdp60", "school") %in% names(df)))
+
+# Create log GDP and growth variables if missing
+if (!"logGDP" %in% names(df)) df$logGDP <- log(df$gdp85)
+if (!"growth" %in% names(df)) df$growth <- with(df, (gdp85 - gdp60) / gdp60 * 100)
+```
+
+# Summary statistics and correlation
+```{r}
+stargazer(df, type = "text", title = "Descriptive Statistics")
+cor_matrix <- cor(df[sapply(df, is.numeric)], use = "complete.obs")
+print(cor_matrix)
+```
+
+# Visualizations
+```{r}
+ggplot(df, aes(x = school, y = growth)) + 
+  geom_point() + 
+  geom_smooth(method = "lm") + 
+  labs(title = "Education vs. Economic Growth", 
+       x = "Years of Schooling", y = "GDP Growth 1960-1985 (%)")
+
+ggplot(df, aes(x = invest, y = growth)) + 
+  geom_point() + 
+  geom_smooth(method = "loess") + 
+  labs(title = "Investment vs. Economic Growth",
+       x = "Investment/GDP Ratio", y = "GDP Growth")
+```
+
+# OLS models and robust SEs
+```{r}
+model1 <- lm(growth ~ school + invest + popgrowth + logGDP, data = df)
+model2 <- lm(growth ~ school * invest + popgrowth + logGDP, data = df)
+
+summary(model1)
+summary(model2)
+
+coeftest(model1, vcov = vcovHC(model1, type = "HC1"))
+
+stargazer(model1, model2, type = "text", 
+          title = "Growth Regression Results",
+          column.labels = c("Basic", "With Interaction"))
+```
+
+# OECD group variable creation (robust method)
+```{r}
+if (!"oecd" %in% names(df)) {
+  if ("country" %in% names(df)) {
+    oecd_countries <- c("United States", "United Kingdom", "Germany", "France", "Japan") 
+    df$oecd <- ifelse(df$country %in% oecd_countries, "yes", "no")
+  } else {
+    df$oecd <- ifelse(df$school > median(df$school, na.rm = TRUE), "yes", "no")
+    warning("No country column - using school years as OECD proxy")
+  }
+}
+```
+
+# Subgroup regressions
+```{r}
+if ("oecd" %in% names(df)) {
+  model_west <- lm(growth ~ school + invest, data = subset(df, oecd == "yes"))
+  model_nonwest <- lm(growth ~ school + invest, data = subset(df, oecd == "no"))
+}
+```
+
+# Panel data analysis (commented out; activate if panel structure is available)
+```{r, eval=FALSE}
+# Uncomment and adapt if panel data (country, year) is present
+# pdata <- pdata.frame(df, index = c("country", "year"))
+# fe_model <- plm(growth ~ school + invest, data = pdata, model = "within")
+# re_model <- plm(growth ~ school + invest, data = pdata, model = "random")
+# phtest(fe_model, re_model)
+```
+
+# Instrumental Variables example (commented out; activate if instruments are available)
+```{r, eval=FALSE}
+# iv_model <- ivreg(growth ~ school + invest | instrument1 + instrument2, data = df)
+# summary(iv_model, diagnostics = TRUE)
+```
+
+# Binary outcome models and marginal effects
+```{r}
+df$high_growth <- as.numeric(df$growth > median(df$growth, na.rm = TRUE))
+logit_model <- glm(high_growth ~ school + invest + popgrowth, family = binomial(link = "logit"), data = df)
+probit_model <- glm(high_growth ~ school + invest + popgrowth, family = binomial(link = "probit"), data = df)
+
+summary(logit_model)
+summary(probit_model)
+margins(logit_model)
+margins(probit_model)
+
+stargazer(logit_model, probit_model, type = "text",
+          title = "Binary Outcome Model Results")
+```
+
+# Bootstrap confidence intervals for subgroup models
+```{r}
+library(boot)
+set.seed(123)
+boot_func <- function(data, indices) {
+  d <- data[indices, ]
+  coef(lm(growth ~ school + invest, data = d))
+}
+boot_results <- boot(df, boot_func, R = 1000)
+boot.ci(boot_results, type = "bca", index = 2) # For invest coefficient
+```
+
+# Publication-quality table and nonlinear visualization
+```{r}
+stargazer(model1, model2, logit_model, probit_model,
+          title = "Cross-Sectional Econometric Results",
+          align = TRUE,
+          dep.var.labels = c("Growth", "High Growth"),
+          covariate.labels = c("Schooling", "Investment", "Pop. Growth", "Log GDP"),
+          omit.stat = c("LL", "ser", "f"),
+          type = "text")
+
+ggplot(df, aes(x = school, y = growth)) +
+  geom_point() +
+  geom_smooth(method = "lm", formula = y ~ poly(x, 2)) +
+  labs(title = "Nonlinear Relationship: Education and Growth",
+       x = "Years of Schooling", y = "GDP Growth") +
+  theme_minimal()
+```
+
+# Marginal effects plot (requires marginaleffects and plot_predictions)
+```{r, eval=FALSE}
+# If you have the 'plot_predictions' function available:
+# plot_predictions(model2, condition = c("school", "invest")) +
+#   labs(title = "Marginal Effects of Schooling and Investment",
+#        x = "Years of Schooling", y = "Predicted Growth") +
+#   theme_bw()
+```
