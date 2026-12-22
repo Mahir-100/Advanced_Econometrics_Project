@@ -1,46 +1,31 @@
-# 📊 Advanced Econometrics Project: Time Series and Panel Data Modeling in R
+# US Inflation and Growth Models in R
 
-## 🚀 Project Overview
+University econometrics project (Goldsmiths, 2025) in two parts: forecasting US inflation with time-series models, and testing what explains growth across OECD countries.
 
-This project serves as a comprehensive demonstration of advanced econometric skills, focusing on the application, interpretation, and diagnostics of both **Time Series** and **Panel Data** models using **R**. The analysis addresses key academic and policy questions in macroeconomics and development.
+The full write-up, with code and output, is in the [PDF report](Mahir_Advanced_Econometrics_Project.pdf).
 
-This repository contains the full source code (`.Rmd`) and the final rendered report (`.pdf`).
+**Tools:** R (urca, vars, forecast, AER, margins, boot, ggplot2)
 
-## 🛠️ Key Methodologies & Skills
+## Part A: US inflation and capacity utilisation
 
-| Category | Models Demonstrated | Skills Highlighted |
-| :--- | :--- | :--- |
-| **Time Series Analysis (Part 1)** | Unit Root Tests (ADF, PP), Cointegration (Johansen), ARDL, VAR, and VECM. | Stationarity testing, model selection (AIC/BIC), short-run and long-run causality, and structural stability. |
-| **Panel Data Analysis (Part 2 - Optional)**| Pooled OLS, Fixed Effects (FE), Random Effects (RE), Hausman Test. | Modeling unobserved heterogeneity, testing for model efficiency (poolability), endogeneity, and choosing the appropriate estimator. |
-| **Cross-Sectional Models** | OLS Regression, Logit, and Probit models. | Binary outcome modeling, marginal effects, and publication-quality table generation (`stargazer`). |
+How closely does US inflation move with how hard the economy's factories are running? I used 702 monthly observations from FRED, starting in 1967.
 
----
+- **Each series helps predict the other.** Granger causality tests were significant in both directions (p < 0.01).
+- **The evidence for a stable long-run relationship is mixed.** The Johansen test pointed to cointegration, but the Engle-Granger test did not. I estimated a VECM on the Johansen result, so its long-run findings should be read with caution.
+- **The ARIMA forecast passed its autocorrelation check.** The chosen model was ARIMA(2,0,0)(2,1,0)[12], with a Ljung-Box p-value of 0.61. The residuals were not normally distributed, so its forecast intervals may be too narrow around shocks.
 
-## Technical & Data Details
+## Part B: Growth across OECD countries
 
-### R Dependencies
-The project relies heavily on the `urca`, `vars`, `tsDyn`, `dynlm`, `plm`, and `stargazer` R packages, demonstrating proficiency in handling complex data structures within the R ecosystem.
+I used the `OECDGrowth` dataset (22 countries, 1960 to 1985) to test whether investment, schooling and population growth explain differences in growth.
 
-### Data
-The data used includes various macroeconomic indicators (e.g., GDP, Investment, Population Growth) sourced primarily from the World Bank Development Indicators (WDI) and other standard economic datasets.
+- **Investment had some support, but not strong support.** It was significant in the basic OLS model (p = 0.01), but not at the 5% level once I used robust standard errors (p = 0.10). Schooling was not significant in either, and nor was population growth at the 5% level.
+- **Logit and probit models gave a similar picture**, with investment close to significant and schooling not.
+- With only 22 countries, these results can't settle the question.
 
-### Reproducibility
+## Files
 
-1.  **Clone the Repository:**
-    ```bash
-    git clone [Your GitHub URL]
-    cd Advanced_Econometrics_Project
-    ```
-2.  **Open in RStudio:**
-    Open the `Mahir_Advanced_Econometrics_Project.Rmd` file.
-3.  **Run or Knit:**
-    Execute the code chunks sequentially, or use the "Knit to PDF" function to regenerate the final project report.
+- `Mahir_Advanced_Econometrics_Project.Rmd`: source code
+- `Mahir_Advanced_Econometrics_Project.pdf`: report with all output
+- `data/`: extra datasets I collected but did not use in the final report
 
----
-
-## 🔑 Value for an Analyst Role
-
-This project directly demonstrates the ability to:
-* **Handle Complex Data:** Work with time-series and panel data, which are staples in financial and economic analysis.
-* **Model Selection:** Critically choose and justify the correct model (e.g., VECM vs. ARDL, FE vs. RE) based on statistical theory (e.g., unit root/cointegration tests and the Hausman test).
-* **Interpret Results:** Translate statistical output (coefficients, error correction terms, Granger causality) into clear economic conclusions.
+The report downloads its data from FRED and the `AER` package, so it runs without any local files.
